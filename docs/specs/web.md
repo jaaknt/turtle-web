@@ -229,7 +229,7 @@ turtle-web/
 │   └── src/
 │       ├── main.ts  router.ts  format.ts
 │       ├── api/{client.ts,schema.d.ts}   # schema.d.ts generated, committed
-│       ├── components/{PriceChart.vue,LineChart.vue,KpiTile.vue}
+│       ├── components/{PriceChart.vue,LineChart.vue,RangePicker.vue,KpiTile.vue}
 │       └── views/{PortfolioView.vue,TransactionsView.vue,ChartView.vue,SignalsView.vue}
 ├── deploy/{turtle-web.service,deploy.sh}
 └── .github/workflows/{ci.yml,release.yml}
@@ -1038,11 +1038,21 @@ What the shipped `PriceChart.vue` adds to the block above:
 - **Volume:** the pane gets a fifth of the height (`setStretchFactor(0.25)`; the default split is
   50/50), and each bar takes its candle's up/down colour. Quantities and prices in labels go
   through `num()`.
+- **It opens on the last six months**, where candles and fill labels are readable, with a
+  3M / 6M / 1Y / All picker above the chart (revised 2026-12-26). The picked range survives a
+  symbol change. The average cost is named above the chart too, since a title on its line covers
+  the newest candles. Prices on the scale go through `money()`.
 
 `src/components/LineChart.vue` uses the same `useChart` lifecycle. It takes
 `series: { name, color, points: { time, value }[] }[]` and draws one `LineSeries` per entry. Use
 `LineSeries` rather than `AreaSeries`: with a few dozen points, an area fill reads as a
-placeholder.
+placeholder. A legend above the chart names each line with its latest value: the library's own
+labels cover the newest weeks, so they are off. Next to it a 1M / 3M / YTD / All picker, All by
+default, zooms that chart only; it does not rebase the values. The scale reads in dollars, or in
+percent with the `percent` prop (revised 2026-12-26).
+
+Both charts share `RangePicker.vue` and `showRange` in `src/charts.ts`. Ranges end on the last
+date in the data, not today.
 
 **Verify:** on the demo data, `DEMOC.US` raw shows the split cliff, and `?adjusted=true`
 removes it. Buy arrows sit under their fill-date candles, and the dashed average-cost line

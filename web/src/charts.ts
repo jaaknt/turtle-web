@@ -30,6 +30,26 @@ export function chartTheme(): DeepPartial<ChartOptions> {
   }
 }
 
+export type ChartRange = '1M' | '3M' | '6M' | '1Y' | 'YTD' | 'All'
+const RANGE_MONTHS = { '1M': 1, '3M': 3, '6M': 6, '1Y': 12 } as const
+
+/** The first 'YYYY-MM-DD' of a range ending on `last`. Only for comparing as text: it can be a 31 February. */
+function rangeStart(last: string, range: ChartRange): string {
+  if (range === 'All') return ''
+  if (range === 'YTD') return `${last.slice(0, 4)}-01-01`
+  const months = Number(last.slice(0, 4)) * 12 + Number(last.slice(5, 7)) - 1 - RANGE_MONTHS[range]
+  return `${Math.floor(months / 12)}-${String((months % 12) + 1).padStart(2, '0')}-${last.slice(8)}`
+}
+
+/** Zooms to a range ending on the last of `times` (the chart's dates, ascending). */
+export function showRange(chart: IChartApi, times: string[], range: ChartRange): void {
+  const last = times.at(-1)
+  if (last === undefined) return
+  const start = rangeStart(last, range)
+  const first = times.findIndex((t) => t >= start)
+  chart.timeScale().setVisibleLogicalRange({ from: first, to: times.length - 1 })
+}
+
 /**
  * Creates a themed chart in `el` on mount and removes it on unmount.
  *
@@ -52,6 +72,8 @@ export function useChart(
 
   onMounted(() => {
     chart = createChart(el.value!, { autoSize: true, ...chartTheme() })
+    // A resize after the zoom (the page still laying out) would otherwise cut off the oldest days.
+    chart.applyOptions({ timeScale: { lockVisibleTimeRangeOnResize: true } })
     mq.addEventListener('change', applyTheme)
     init(chart)
   })

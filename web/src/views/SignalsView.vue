@@ -5,6 +5,7 @@ import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import { api, type SignalRow } from '../api/client'
 import LoadError from '../components/LoadError.vue'
+import RankingChart from '../components/RankingChart.vue'
 import { day, median, money, pct, pnlClass } from '../format'
 import { useLoad } from '../useLoad'
 
@@ -43,6 +44,15 @@ function onMinRanking(e: Event): void {
 
 const { data: signals, error, loading, reload } = useLoad(() => api.signals(days.value, minRanking.value), [days, minRanking])
 
+// Signals you can still act on: no bar after the signal date yet, and that date is the newest bar of
+// any signal here. An older one without an entry (a halted stock) only shows "pending" in the table.
+const fresh = computed(() => {
+  const rows = signals.value ?? []
+  const latest = rows.reduce((max, r) => (r.curr_date && r.curr_date > max ? r.curr_date : max), '')
+  return rows.filter((r) => r.entry_date == null && r.signal_date >= latest)
+})
+const hasEntered = computed(() => (signals.value ?? []).some((r) => r.change_pct != null))
+
 const summary = computed(() => {
   const rows = signals.value ?? []
   const changes = (bought: boolean) =>
@@ -78,6 +88,29 @@ const rowClass = (r: SignalRow) => (r.bought ? 'bought' : undefined)
   <LoadError v-if="error" what="the signals" :error="error" @retry="reload" />
 
   <template v-if="signals">
+    <section v-if="signals.length" :class="{ stale: loading }">
+      <h2>Waiting for entry ({{ fresh.length }})</h2>
+      <p v-if="!fresh.length" class="placeholder">No new signals at this ranking.</p>
+      <ul v-else class="fresh">
+        <li v-for="s in fresh" :key="s.id">
+          <RouterLink :to="`/chart/${s.symbol}`">{{ s.symbol }}</RouterLink>
+          <span class="name" :title="s.name ?? undefined">{{ s.name ?? '—' }}</span>
+          <span class="facts">
+            <span>Ranking <b>{{ s.ranking }}</b></span>
+            <span>Close <b>{{ money(s.curr_price) }}</b></span>
+            <span>vs SMA50 <b>{{ pct(s.pct_vs_sma50) }}</b></span>
+          </span>
+        </li>
+      </ul>
+    </section>
+
+    <section v-if="hasEntered" :class="{ stale: loading }">
+      <h2>Did a higher ranking pay off?</h2>
+      <RankingChart :signals="signals" />
+      <p class="placeholder note">Change since entry. Older signals have had longer to move, so compare with care.</p>
+    </section>
+
+    <h2>All signals</h2>
     <p class="summary" :class="{ stale: loading }">
       {{ summary.count }} signals, {{ summary.bought }} bought.
       Median change: bought <span :class="pnlClass(summary.medianBought)">{{ pct(summary.medianBought) }}</span>,
@@ -137,6 +170,48 @@ const rowClass = (r: SignalRow) => (r.bought ? 'bought' : undefined)
 }
 .controls input {
   width: 5rem;
+}
+/* The signals to act on, set apart from the history below. */
+.fresh {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fresh li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+  padding: 0.6rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.fresh .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.fresh .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  width: 100%;
+  font-size: 0.85rem; /* the three on one line */
+  font-variant-numeric: tabular-nums;
+}
+.fresh b {
+  font-weight: 600;
+}
+.note {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
 }
 .summary {
   font-variant-numeric: tabular-nums;

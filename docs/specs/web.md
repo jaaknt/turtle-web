@@ -229,7 +229,7 @@ turtle-web/
 │   └── src/
 │       ├── main.ts  router.ts  format.ts
 │       ├── api/{client.ts,schema.d.ts}   # schema.d.ts generated, committed
-│       ├── components/{PriceChart.vue,LineChart.vue,RangePicker.vue,KpiTile.vue,SectorExposure.vue}
+│       ├── components/{PriceChart.vue,LineChart.vue,RangePicker.vue,KpiTile.vue,SectorExposure.vue,RankingChart.vue}
 │       └── views/{PortfolioView.vue,TransactionsView.vue,ChartView.vue,SignalsView.vue}
 ├── deploy/{turtle-web.service,deploy.sh}
 └── .github/workflows/{ci.yml,release.yml}
@@ -1128,6 +1128,13 @@ Default sort is newest first.
 - **Controls:** a days selector (30 / 90 / 180) and a minimum-ranking number input, defaulting to
   90 and 44. Both live in the query string (`/signals?days=90&min_ranking=44`), so a filtered view
   can be bookmarked; changing either re-fetches.
+- **Waiting for entry** (added 2026-12-26): a strip of cards for the signals you can still act on,
+  with ranking, close and % vs SMA50. These have no entry yet and a signal date no older than the
+  newest bar of any signal shown, so a halted stock's old signal stays out of it. With none, it
+  says so.
+- **Did a higher ranking pay off?** (`RankingChart.vue`, added 2026-12-26): ranking against
+  change %, one dot per entered signal, bought ones filled and named, each linking to its chart.
+  A note says older signals have had longer to move. Plain HTML and CSS, no chart library.
 - **Table:** a `DataTable` with columns signal date, symbol (linked to `/chart/:symbol`), name,
   ranking, % vs SMA50, ADR %, entry date, entry price, current price, change %, and bought.
   Default sort is `signal_date` descending, then `ranking` descending, matching the SQL.

@@ -68,6 +68,21 @@ def test_every_position_has_a_day_change(client: TestClient) -> None:
     assert all(p["day_change_pct"] is not None for p in positions)
 
 
+def test_weights_and_sectors_cover_the_whole_portfolio(client: TestClient) -> None:
+    body = client.get("/api/portfolio").json()
+    positions, sectors = body["positions"], body["sectors"]
+    assert sum(p["weight"] for p in positions) == pytest.approx(1)
+    assert sum(s["weight"] for s in sectors) == pytest.approx(1)
+    assert {s["sector"] for s in sectors} == {p["sector"] for p in positions}  # None is a group of its own
+    assert [s["weight"] for s in sectors] == sorted((s["weight"] for s in sectors), reverse=True)
+
+
+def test_day_pnl_is_the_last_step_of_the_history(client: TestClient) -> None:
+    body = client.get("/api/portfolio").json()
+    prev, last = body["history"][-2:]
+    assert body["day_pnl"] == pytest.approx(last["total_pnl"] - prev["total_pnl"])
+
+
 def test_total_pnl_has_no_discontinuity(client: TestClient) -> None:
     # a mishandled split would jump total P&L by half the split position's value (~7% of the book)
     history = client.get("/api/portfolio").json()["history"]

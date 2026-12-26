@@ -101,6 +101,9 @@ class Ledger:
     # The first benchmark's last bar on or after the first fill; history past it holds only fills
     # imported before that day's bars. date.min without fills or without such a bar.
     last_bar: date
+    # The change in total P&L into last_bar from the ledger day before it, so a fill counts from its
+    # price and its cash is no gain; the first day counts from 0. None without such a bar.
+    day_pnl: float | None
 
 
 @dataclass
@@ -150,7 +153,7 @@ def build(fills: list[Fill], closes: list[Close], benchmarks: list[str]) -> Ledg
     if not benchmarks:
         raise ValueError("at least one benchmark is required")
     if not fills:
-        return Ledger(positions=[], totals=None, history=[], last_bar=date.min)
+        return Ledger(positions=[], totals=None, history=[], last_bar=date.min, day_pnl=None)
     benchmark = benchmarks[0]
 
     fills = sorted(fills, key=lambda f: f.date)
@@ -196,7 +199,18 @@ def build(fills: list[Fill], closes: list[Close], benchmarks: list[str]) -> Ledg
         for symbol, p in sorted(book.items())
         if p.shares > _EPSILON and p.first_buy is not None
     ]
-    return Ledger(positions=positions, totals=history[-1], history=history, last_bar=last_bench_day)
+    return Ledger(
+        positions=positions,
+        totals=history[-1],
+        history=history,
+        last_bar=last_bench_day,
+        day_pnl=_day_pnl(history, last_bench_day),
+    )
+
+
+def _day_pnl(history: list[Point], last_bar: date) -> float | None:
+    pnl = [0.0] + [p.total_pnl for p in history if p.date <= last_bar]
+    return pnl[-1] - pnl[-2] if len(pnl) > 1 else None
 
 
 def _change(before: Close | None, now: Close) -> float | None:

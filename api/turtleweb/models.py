@@ -33,6 +33,7 @@ class Position(BaseModel):
     last_date: date  # staleness is visible
     day_change_pct: float | None  # the stock's move on the latest trading day; see ledger.OpenPosition
     market_value: float
+    weight: float  # share of the portfolio's market value
     cost_basis: float
     unrealized: float
     unrealized_pct: float | None  # None when the cost basis is 0
@@ -41,12 +42,22 @@ class Position(BaseModel):
     days_held: int  # first buy to the last ledger day
 
 
+class SectorWeight(BaseModel):
+    """One sector's open positions."""
+
+    sector: str | None  # None: positions without a turtle.company row
+    market_value: float
+    weight: float  # share of the portfolio's market value
+
+
 class Portfolio(BaseModel):
     """Totals, open positions and daily history; totals.realized includes fully closed positions."""
 
     benchmarks: list[str]  # benchmark_pnl's keys in the configured order; JSON key order is not to be relied on
     totals: HistoryPoint | None  # None before the first transaction
+    day_pnl: float | None  # the change in total P&L on the latest trading day; see ledger.Ledger
     positions: list[Position]
+    sectors: list[SectorWeight]  # largest first
     history: list[HistoryPoint]
 
 

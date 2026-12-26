@@ -229,7 +229,7 @@ turtle-web/
 │   └── src/
 │       ├── main.ts  router.ts  format.ts
 │       ├── api/{client.ts,schema.d.ts}   # schema.d.ts generated, committed
-│       ├── components/{PriceChart.vue,LineChart.vue,RangePicker.vue,KpiTile.vue}
+│       ├── components/{PriceChart.vue,LineChart.vue,RangePicker.vue,KpiTile.vue,SectorExposure.vue}
 │       └── views/{PortfolioView.vue,TransactionsView.vue,ChartView.vue,SignalsView.vue}
 ├── deploy/{turtle-web.service,deploy.sh}
 └── .github/workflows/{ci.yml,release.yml}
@@ -738,6 +738,11 @@ it once to prove the test has teeth.
 - **`Portfolio.totals` is a `HistoryPoint`** (the last day's), `None` before the first fill, when
   `positions` and `history` are empty too. `days_held` runs from the current holding period's
   first buy to that last ledger day.
+- **`Portfolio.day_pnl` is the change in total P&L** into the benchmark's last bar, from
+  `Ledger.day_pnl` (added 2026-12-26). It is not the sum of Day % over the positions: a fill counts
+  from its own price, and a position closed that day still counts. Each position's `weight` and
+  `sectors[]` (largest first) are shares of market value; positions without a sector form one
+  group, `None`.
 - **`unrealized_pct` is `None` when the cost basis is 0**, rather than a division error.
 - **An unknown chart symbol is a 404** (BARS returned nothing), not an empty chart. The chart's
   `name` is looked up in the symbol cache; on a cold cache the first chart request loads it.
@@ -750,7 +755,7 @@ which generates the frontend's TypeScript types in Step 7.
 | Route | Response | Built from |
 | --- | --- | --- |
 | `GET /api/healthz` | `{"status": "ok"}` | — |
-| `GET /api/portfolio` | `Portfolio` = `benchmarks[]` (the configured order; the page uses it rather than `benchmark_pnl`'s key order) + `totals` + `positions[]` + `history[]` | TRANSACTIONS + CLOSES → `ledger.build` |
+| `GET /api/portfolio` | `Portfolio` = `benchmarks[]` (the configured order; the page uses it rather than `benchmark_pnl`'s key order) + `totals` + `day_pnl` + `positions[]` + `sectors[]` + `history[]` | TRANSACTIONS + CLOSES → `ledger.build` |
 | `GET /api/transactions` | `Transaction[]` | TRANSACTIONS, plus `slippage_pct = price / next_open − 1` for linked buys |
 | `GET /api/symbols` | `Symbol[]` | SYMBOLS, cached in `app.state.symbols` for an hour |
 | `GET /api/chart/{symbol}?start=&adjusted=false` | `ChartData` | BARS, plus TRANSACTIONS + CLOSES → `ledger.build` for `avg_cost` |
@@ -770,6 +775,7 @@ class Position(BaseModel):
     last_date: date  # staleness is visible
     day_change_pct: float | None  # the stock's move on the latest trading day; see ledger.OpenPosition
     market_value: float
+    weight: float  # share of the portfolio's market value
     cost_basis: float
     unrealized: float
     unrealized_pct: float | None  # None when cost basis is 0
@@ -1067,18 +1073,23 @@ a single `<canvas>` set).
 - **As-of line** under the title: the last history point's date.
 - **KPI row** (`KpiTile.vue`), led by **total P&L** in a tile twice as wide, with a larger value
   and one line per benchmark under it: the gap as a sentence ("$227.86 behind SPY", green ahead,
-  red behind) and that benchmark's P&L in brackets. Then market value, cost basis, unrealized P&L
-  ($ and %) and realized P&L. The open positions count is in the table's heading.
+  red behind) and that benchmark's P&L in brackets. Then day P&L, market value with the cost basis
+  under it, unrealized P&L ($ and %), realized P&L and the largest position's weight, on one row
+  at 1366px (revised 2026-12-26). The open positions count is in the table's heading.
   `totals` is `null` before the first fill: show an empty state, not a row of zeros.
   `unrealized_pct` can be `null` too. Until the first response the row shows dimmed dashes, so
   the page does not jump when it arrives.
-- **Positions table:** a PrimeVue `DataTable` sorted by `unrealized_pct` descending. A Sector
-  column follows Name, from `turtle.company.sector` (EODHD fundamentals; "—" when a ticker has no
-  company row; GICS names such as "Information Technology"). Headers stay on one line, with
-  short labels (Close, Day %, Value, Cost, P&L, P&L %, Days) so the table fits 1366 px. Day % is
-  `day_change_pct`, coloured like P&L. The symbol
-  cell is a `RouterLink` to `/chart/:symbol`. A `last_date` older than the as-of date renders as
-  a warning badge.
+- **Positions table:** a PrimeVue `DataTable` sorted by `unrealized_pct` descending. What drives
+  the result comes first (revised 2026-12-26): the position (symbol, a `RouterLink` to
+  `/chart/:symbol`, with the name under it, cut short), P&L with a bar, P&L %, Day %
+  (`day_change_pct`) and weight; then value, cost, shares, average cost, close, sector and days.
+  The bars grow left for a loss and right for a gain, scaled to the largest of either. Headers
+  stay on one line, so the table fits 1366 px; on a phone the P&L columns show without
+  scrolling. Sector is `turtle.company.sector` (EODHD fundamentals; "—" when a ticker has no
+  company row; GICS names such as "Information Technology"). A `last_date` older than the as-of
+  date renders as a warning badge.
+- **Exposure by sector** (`SectorExposure.vue`): one bar per entry of `sectors`, with its weight;
+  `None` reads "Unknown".
 - **Two `LineChart`s:** "Holdings value vs cost basis" (`market_value`, `cost_basis`) and
   "P&L vs SPY and QQQ" (`total_pnl` and one line per benchmark, in `benchmarks` order; tickers
   shown without `.US`, three or more read "SPY, QQQ and IWM").

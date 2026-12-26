@@ -272,6 +272,41 @@ def test_day_change_matches_the_last_two_history_points_across_a_gap() -> None:
     assert ledger.positions[0].day_change_pct == pytest.approx(last.market_value / prev.market_value - 1)
 
 
+def test_day_pnl_is_the_last_days_gain_in_dollars() -> None:
+    ledger = build([buy(0, "A", 10, 100)], closes("A", [100, 110, 121]) + closes(BENCH, [10] * 3), [BENCH])
+    assert ledger.day_pnl == pytest.approx(110)
+
+
+def test_day_pnl_counts_a_fill_from_its_price_not_its_cash() -> None:
+    # bought at 95 on the last day, closed at 99: +40, though market value rose by 990
+    fills = [buy(0, "A", 10, 100), buy(1, "B", 10, 95)]
+    ledger = build(fills, closes("A", [100, 100]) + closes("B", [90, 99]) + closes(BENCH, [10, 10]), [BENCH])
+    assert ledger.day_pnl == pytest.approx(40)
+
+
+def test_day_pnl_includes_a_position_closed_that_day() -> None:
+    fills = [buy(0, "A", 10, 100), sell(1, "A", 10, 107)]
+    ledger = build(fills, closes("A", [100, 105]) + closes(BENCH, [10, 10]), [BENCH])
+    assert ledger.positions == []
+    assert ledger.day_pnl == pytest.approx(70)
+
+
+def test_day_pnl_on_the_first_ledger_day_is_the_whole_pnl() -> None:
+    ledger = build([buy(0, "A", 10, 100)], closes("A", [103]) + closes(BENCH, [10]), [BENCH])
+    assert ledger.day_pnl == pytest.approx(30)
+
+
+def test_a_fill_after_the_last_benchmark_bar_does_not_move_the_day_pnl() -> None:
+    fills = [buy(0, "A", 10, 100), buy(2, "A", 5, 110, fee=1)]
+    ledger = build(fills, closes("A", [100, 110]) + closes(BENCH, [10, 10]), [BENCH])
+    assert ledger.day_pnl == pytest.approx(100)
+
+
+def test_day_pnl_is_none_without_a_bar_since_the_first_fill() -> None:
+    ledger = build([buy(0, "A", 10, 100)], closes("A", [100], start=-1) + closes(BENCH, [10], start=-1), [BENCH])
+    assert ledger.day_pnl is None
+
+
 def test_a_day_with_a_buy_and_a_sell_records_both_cash_flows() -> None:
     fills = [buy(0, "A", 10, 100, fee=1), buy(1, "B", 5, 20, fee=0.5), sell(1, "A", 4, 110, fee=1)]
     data = closes("A", [100, 110]) + closes("B", [20, 20]) + closes(BENCH, [10, 10])

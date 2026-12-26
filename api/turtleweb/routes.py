@@ -6,6 +6,7 @@ endpoints in a threadpool, whereas an `async def` calling a sync engine would bl
 
 import logging
 import time
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Annotated, Any
@@ -14,7 +15,19 @@ import sqlalchemy as sa
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from turtleweb import analytics, db, ledger, sql
-from turtleweb.models import Analytics, Bar, ChartData, ChartFill, HistoryPoint, Portfolio, Position, SignalRow, Symbol, Transaction
+from turtleweb.models import (
+    Analytics,
+    Bar,
+    ChartData,
+    ChartFill,
+    HistoryPoint,
+    Portfolio,
+    Position,
+    SectorWeight,
+    SignalRow,
+    Symbol,
+    Transaction,
+)
 from turtleweb.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -97,8 +110,11 @@ def portfolio(request: Request) -> Portfolio:
     result = _ledger(request, transactions)
     benchmarks = _settings(request).benchmark_symbols
     if result.totals is None:
-        return Portfolio(benchmarks=benchmarks, totals=None, positions=[], history=[])
-    as_of = result.totals.date
+        return Portfolio(benchmarks=benchmarks, totals=None, day_pnl=None, positions=[], sectors=[], history=[])
+    as_of, total_value = result.totals.date, result.totals.market_value
+    by_sector: dict[str | None, float] = defaultdict(float)
+    for p in result.positions:
+        by_sector[sectors.get(p.symbol)] += p.market_value
     positions = [
         Position(
             symbol=p.symbol,
@@ -110,6 +126,7 @@ def portfolio(request: Request) -> Portfolio:
             last_date=p.last_close.date,
             day_change_pct=p.day_change_pct,
             market_value=p.market_value,
+            weight=p.market_value / total_value,
             cost_basis=p.cost,
             unrealized=p.market_value - p.cost,
             unrealized_pct=p.market_value / p.cost - 1.0 if p.cost else None,
@@ -122,7 +139,12 @@ def portfolio(request: Request) -> Portfolio:
     return Portfolio(
         benchmarks=benchmarks,
         totals=_point(result.totals),
+        day_pnl=result.day_pnl,
         positions=positions,
+        sectors=[
+            SectorWeight(sector=sector, market_value=value, weight=value / total_value)
+            for sector, value in sorted(by_sector.items(), key=lambda item: -item[1])
+        ],
         history=[_point(p) for p in result.history],
     )
 

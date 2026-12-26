@@ -409,8 +409,12 @@ export interface components {
             /** Benchmarks */
             benchmarks: string[];
             totals: components["schemas"]["HistoryPoint"] | null;
+            /** Day Pnl */
+            day_pnl: number | null;
             /** Positions */
             positions: components["schemas"]["Position"][];
+            /** Sectors */
+            sectors: components["schemas"]["SectorWeight"][];
             /** History */
             history: components["schemas"]["HistoryPoint"][];
         };
@@ -440,6 +444,8 @@ export interface components {
             day_change_pct: number | null;
             /** Market Value */
             market_value: number;
+            /** Weight */
+            weight: number;
             /** Cost Basis */
             cost_basis: number;
             /** Unrealized */
@@ -455,6 +461,18 @@ export interface components {
             first_buy: string;
             /** Days Held */
             days_held: number;
+        };
+        /**
+         * SectorWeight
+         * @description One sector's open positions.
+         */
+        SectorWeight: {
+            /** Sector */
+            sector: string | null;
+            /** Market Value */
+            market_value: number;
+            /** Weight */
+            weight: number;
         };
         /**
          * SeriesAnalytics

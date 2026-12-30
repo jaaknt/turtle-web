@@ -37,7 +37,7 @@ When code and spec disagree, fix one of them in the same commit. Keep `PnlCaveat
 | Web dev server (from `web/`) | `npm run dev` (proxies `/api` to :8000) |
 | Web checks (from `web/`) | `npm run build` (runs `vue-tsc` first) |
 | After a response-model change | `npm run gen:api` in `web/`, and commit `openapi.json` and `src/api/schema.d.ts` (CI checks) |
-| Markdown lint | `npx markdownlint-cli2@0.24.0` |
+| Markdown lint | `npx markdownlint-cli2@0.24.2` |
 
 ## Reviews
 

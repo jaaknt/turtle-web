@@ -32,5 +32,5 @@ fi
 # Any .md: markdownlint-cli2 itself picks the files from .markdownlint-cli2.jsonc's globs
 if grep -q '\.md$' <<<"$staged"; then
   echo "docs: markdownlint"
-  npx -y markdownlint-cli2@0.24.0
+  npx -y markdownlint-cli2@0.24.2
 fi

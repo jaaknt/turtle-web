@@ -1,6 +1,6 @@
 {
   // Same rules as turtle-backtest. CI runs this through markdownlint-cli2-action; locally:
-  // `npx markdownlint-cli2@0.24.0` from the repo root (`--fix` fixes what it can).
+  // `npx markdownlint-cli2@0.24.2` from the repo root (`--fix` fixes what it can).
   "globs": ["README.md", "web/README.md", "docs/**/*.md"],
   "config": {
     // Line length — prose docs shouldn't hard-wrap
